@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>圣诞树</title>
+
+  <style>
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    #main { position: fixed; inset: 0; }
+
+    /* 背景视频：不变形铺满 */
+    #video1 {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+    }
+
+    /* 轻微暗化，让文字清晰 */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to bottom, rgba(0,0,0,.25), rgba(0,0,0,.55));
+      pointer-events: none;
+    }
+
+    .title {
+      position: absolute;
+      top: 18px;
+      left: 18px;
+      color: #fff;
+      font-size: 18px;
+      text-shadow: 0 2px 12px rgba(0,0,0,.6);
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    /* “点击任意位置开始”提示层 */
+    .gate {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      z-index: 30;
+      background: rgba(0,0,0,.55);
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: pointer;
+    }
+
+    .gate-card {
+      width: min(560px, calc(100% - 40px));
+      border-radius: 18px;
+      padding: 22px 20px;
+      background: rgba(255,255,255,.10);
+      backdrop-filter: blur(10px);
+      color: #fff;
+      text-align: center;
+      box-shadow: 0 18px 60px rgba(0,0,0,.55);
+    }
+
+    .gate-card h1 { margin: 0 0 10px 0; font-size: 20px; }
+    .gate-card p { margin: 0; opacity: .92; font-size: 14px; line-height: 1.6; }
+
+    .hint {
+      margin-top: 14px;
+      display: inline-block;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: rgba(0, 170, 255, .55);
+      box-shadow: 0 10px 30px rgba(0,0,0,.35);
+    }
+
+    .hidden { display: none; }
+
+    /* 右下角小控制（可选） */
+    .controls {
+      position: absolute;
+      right: 16px;
+      bottom: 16px;
+      display: flex;
+      gap: 10px;
+      z-index: 20;
+    }
+
+    button {
+      border: 0;
+      border-radius: 12px;
+      padding: 10px 14px;
+      color: #fff;
+      background: rgba(255,255,255,.14);
+      backdrop-filter: blur(8px);
+      cursor: pointer;
+      font-size: 14px;
+      box-shadow: 0 8px 30px rgba(0,0,0,.35);
+    }
+    button:hover { background: rgba(255,255,255,.2); }
+    button:active { transform: translateY(1px); }
+  </style>
+</head>
+
+<body>
+  <div id="main">
+    <video
+      id="video1"
+      src="./video/chrismas.mp4"
+      autoplay
+      muted
+      loop
+      playsinline
+      preload="auto"
+    ></video>
+
+    <div class="overlay"></div>
+    <div class="title">🎄 圣诞快乐！</div>
+
+    <!-- 音乐 -->
+    <audio id="music1" src="./music/jinniandongtianpeizhewoba.mp3" preload="auto" loop></audio>
+
+    <!-- 点击任意位置开始 -->
+    <div id="gate" class="gate" title="点击任意位置开始">
+      <div class="gate-card">
+        <h1>开启圣诞模式 🎅</h1>
+        <p>现代浏览器为了防打扰，需要你<b>点击任意位置</b>一次，才能开始播放背景音乐。</p>
+        <div class="hint">👇 点击任意位置开始</div>
+      </div>
+    </div>
+
+    <!-- 可选：右下角音乐开关（展示/投屏时也方便） -->
+    <div class="controls">
+      <button id="toggleMusicBtn">⏯ 音乐：暂停</button>
+      <button id="speedBtn">⏩ 速度：0.8x</button>
+    </div>
+  </div>
+
+  <script>
+    const video = document.getElementById("video1");
+    const music = document.getElementById("music1");
+    const gate  = document.getElementById("gate");
+
+    const toggleMusicBtn = document.getElementById("toggleMusicBtn");
+    const speedBtn = document.getElementById("speedBtn");
+
+    // 视频速度（你原来是 0.8）
+    let speed = 0.8;
+    video.playbackRate = speed;
+
+    // 尝试播放视频（muted 通常允许）
+    video.play().catch(() => {});
+
+    // 尽量“唤醒”音频上下文，提高一次点击成功率
+    async function unlockAudioIfNeeded() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      if (ctx.state === "suspended") {
+        await ctx.resume();
+      }
+    }
+
+    // 第一次“真实点击/触摸” -> 播放音乐并隐藏提示层
+    async function startMusicFromUserGesture() {
+      try {
+        await unlockAudioIfNeeded();
+        await music.play();
+        gate.classList.add("hidden");
+        toggleMusicBtn.textContent = "⏯ 音乐：播放中";
+      } catch (e) {
+        // 极少数情况仍会失败：提示用户再点一次
+        alert("音乐可能仍被浏览器拦截，请再点击一次屏幕/鼠标。");
+      }
+    }
+
+    // 关键：用 pointerdown（鼠标/触摸都算），比 click 更稳
+    gate.addEventListener("pointerdown", startMusicFromUserGesture, { passive: true });
+
+    // 也允许点任意位置开始（例如用户点在视频上）
+    // 使用 once: true，确保只触发一次，不会反复弹窗
+    document.addEventListener("pointerdown", async () => {
+      if (!gate.classList.contains("hidden")) {
+        await startMusicFromUserGesture();
+      }
+    }, { passive: true, once: true });
+
+    // 音乐开关（可选）
+    toggleMusicBtn.addEventListener("click", async () => {
+      if (music.paused) {
+        try {
+          await unlockAudioIfNeeded();
+          await music.play();
+          toggleMusicBtn.textContent = "⏯ 音乐：播放中";
+        } catch {
+          gate.classList.remove("hidden");
+        }
+      } else {
+        music.pause();
+        toggleMusicBtn.textContent = "⏯ 音乐：暂停";
+      }
+    });
+
+    // 速度切换：0.8 / 1.0 / 1.2
+    speedBtn.addEventListener("click", () => {
+      if (speed === 0.8) speed = 1.0;
+      else if (speed === 1.0) speed = 1.2;
+      else speed = 0.8;
+
+      video.playbackRate = speed;
+      speedBtn.textContent = `⏩ 速度：${speed.toFixed(1)}x`;
+    });
+  </script>
+</body>
+</html>
